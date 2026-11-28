@@ -14,7 +14,7 @@ index = read("index.html")
 assert "practiceStart.hidden = s.mode !== 'select';" in practice
 assert "槍を選び、連撃を見切れ。" in g3
 assert "RANK 9 CLEAR" in g3 and "TRY AGAIN · RANK 9" in g3
-assert "RANK 9 撃破</b><span>旋槍のリゼル" in practice
+assert "9:'旋槍のリゼル'" in practice and "<b>RANK ${clearedRank} 撃破</b><span>${VICTORY_BOSS_NAMES[clearedRank]}</span>" in practice
 assert "self.rank != 9 or self.rank9_opening" in g5
 assert "self.rank != 9 or self.rank9_opening" in index
 assert "self.shots = []" in g7
