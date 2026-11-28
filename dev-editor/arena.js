@@ -9,7 +9,7 @@ const norm=(x,y)=>{const d=Math.hypot(x,y)||1;return{x:x/d,y:y/d}};
 const ranks=()=>Object.keys(roster).map(Number).sort((a,b)=>b-a);
 const positive=v=>Number.isFinite(v)&&v>0;
 // 戦闘・結果計算で参照する項目をすべて検証する。欠損した下書きは採用せず、正本の値で戦う。
-const sanitize=(r,k)=>!!r&&typeof r==='object'&&r.rank===Number(k)&&r.runtime==='draft'&&typeof r.displayName==='string'&&r.displayName.length>0&&typeof r.behavior==='string'&&Array.isArray(r.techniques)&&r.techniques.length>0&&r.techniques.every(t=>Array.isArray(t)&&t.length===5&&['thrust','rush','sweep','projectile','orbit','combo'].includes(t[0])&&typeof t[1]==='string'&&t.slice(2).every(positive))&&positive(r.hp)&&positive(r.chance)&&!!r.clearRank&&typeof r.clearRank==='object'&&['s','a','b'].every(g=>positive(r.clearRank[g]));
+const sanitize=(r,k)=>!!r&&typeof r==='object'&&r.rank===Number(k)&&r.runtime==='draft'&&typeof r.displayName==='string'&&r.displayName.length>0&&typeof r.behavior==='string'&&r.behavior.length>0&&Array.isArray(r.techniques)&&r.techniques.length>0&&r.techniques.every(t=>Array.isArray(t)&&t.length===5&&['thrust','rush','sweep','projectile','orbit','combo'].includes(t[0])&&typeof t[1]==='string'&&t.slice(2).every(positive))&&positive(r.hp)&&positive(r.chance)&&!!r.clearRank&&typeof r.clearRank==='object'&&['s','a','b'].every(g=>positive(r.clearRank[g]));
 let skippedDrafts=0;
 function saveBest(r,grade){try{const key='lancers-arena-best-'+r;const order={S:4,A:3,B:2,C:1};const prev=localStorage.getItem(key);if(!prev||order[grade]>order[prev])localStorage.setItem(key,grade)}catch(_){}}
 function showOverlay(title,description,button){$('overlayTitle').textContent=title;$('overlayText').textContent=description;$('start').textContent=button;$('overlay').hidden=false}
