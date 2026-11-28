@@ -55,3 +55,10 @@ jobs:
         run: python tests/beginner_ux_contract.py
       - name: Validate Rank 7-1 boss AI and animation contracts
         run: python tests/ranks_7_to_1_regression.py
+      - name: Validate victory banner rank/boss names (QA-101)
+        run: python tests/victory_banner_contract.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Arena rejects incomplete browser-saved drafts without stopping
+        run: node tests/arena_draft_validation.mjs
