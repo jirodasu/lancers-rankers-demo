@@ -307,10 +307,14 @@ queueMicrotask(()=>{
 
   function startVictoryPresentation(s){
     if(victorySequenceActive) return;
-    const clearedRank = Number(s?.rank) === 9 ? 9 : 10;
-    victoryBanner.innerHTML = clearedRank === 9
-      ? '<b>RANK 9 撃破</b><span>旋槍のリゼル</span>'
-      : '<b>RANK 10 撃破</b><span>城門の守槍 ヘクトラン</span>';
+    // QA-101: show the rank and boss actually defeated (names match the runtime boss tables).
+    const VICTORY_BOSS_NAMES = {
+      10:'城門の守槍 ヘクトラン', 9:'旋槍のリゼル', 8:'盾槍のアテリア', 7:'炎輪のナタリス',
+      6:'疾槍のアキレオン', 5:'幻槍のジラン', 4:'聖槍のムルガル', 3:'光槍のルーグレイ',
+      2:'予見のオルディン', 1:'魔槍のクーフェリン'
+    };
+    const clearedRank = VICTORY_BOSS_NAMES[Number(s?.rank)] ? Number(s.rank) : 10;
+    victoryBanner.innerHTML = `<b>RANK ${clearedRank} 撃破</b><span>${VICTORY_BOSS_NAMES[clearedRank]}</span>`;
     victorySequenceActive = true;
 
     // Two browser frames of white flash. The combat simulation itself handles

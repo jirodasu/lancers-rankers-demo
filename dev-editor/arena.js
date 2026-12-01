@@ -7,7 +7,10 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const norm=(x,y)=>{const d=Math.hypot(x,y)||1;return{x:x/d,y:y/d}};
 const ranks=()=>Object.keys(roster).map(Number).sort((a,b)=>b-a);
-const sanitize=(r,k)=>r&&r.rank===Number(k)&&r.runtime==='draft'&&Array.isArray(r.techniques)&&r.techniques.length>0&&r.techniques.every(t=>Array.isArray(t)&&t.length===5&&['thrust','rush','sweep','projectile','orbit','combo'].includes(t[0])&&typeof t[1]==='string'&&t.slice(2).every(v=>Number.isFinite(v)&&v>0))&&Number.isFinite(r.hp)&&r.hp>0;
+const positive=v=>Number.isFinite(v)&&v>0;
+// 戦闘・結果計算で参照する項目をすべて検証する。欠損した下書きは採用せず、正本の値で戦う。
+const sanitize=(r,k)=>!!r&&typeof r==='object'&&r.rank===Number(k)&&r.runtime==='draft'&&typeof r.displayName==='string'&&r.displayName.length>0&&typeof r.behavior==='string'&&r.behavior.length>0&&Array.isArray(r.techniques)&&r.techniques.length>0&&r.techniques.every(t=>Array.isArray(t)&&t.length===5&&['thrust','rush','sweep','projectile','orbit','combo'].includes(t[0])&&typeof t[1]==='string'&&t.slice(2).every(positive))&&positive(r.hp)&&positive(r.chance)&&!!r.clearRank&&typeof r.clearRank==='object'&&['s','a','b'].every(g=>positive(r.clearRank[g]));
+let skippedDrafts=0;
 function saveBest(r,grade){try{const key='lancers-arena-best-'+r;const order={S:4,A:3,B:2,C:1};const prev=localStorage.getItem(key);if(!prev||order[grade]>order[prev])localStorage.setItem(key,grade)}catch(_){}}
 function showOverlay(title,description,button){$('overlayTitle').textContent=title;$('overlayText').textContent=description;$('start').textContent=button;$('overlay').hidden=false}
 function hideOverlay(){$('overlay').hidden=true}
@@ -17,7 +20,7 @@ function loadRank(n){
  player={x:240,y:435,hp:MAX_HP,max:MAX_HP,inv:0,atk:0,dash:0,dashCD:0,dir:{x:0,y:-1}};
  mode='ready';clearInputs();$('pause').disabled=true;clock=0;phase='idle';phaseTime=.8;tech=null;aim=null;hit=false;attacks=0;feedback='';feedbackTime=0;trail=[];result='';
  $('rankSelect').value=String(rank);$('bossName').textContent=r.displayName;
- $('bossInfo').textContent='戦闘型: '+r.behavior+' / 技 '+r.techniques.length+'種。赤い予告を避け、敵の硬直中に反撃してください。';
+ $('bossInfo').textContent='戦闘型: '+r.behavior+' / 技 '+r.techniques.length+'種。赤い予告を避け、敵の硬直中に反撃してください。'+(skippedDrafts?'（ブラウザ保存の下書き'+skippedDrafts+'件は設定が不完全なため使わず、正本の設定で戦います）':'');
  $('phase').textContent='攻撃予告を見て回避';$('grade').textContent='—';updateHud();
  showOverlay(r.displayName,'赤い攻撃予告を避けて、敵に近づき「攻撃」。移動はWASD／矢印、スマホは左側ドラッグ。','戦闘開始');
 }
@@ -214,7 +217,7 @@ async function boot(){
   if(!f||!f.drafts)throw Error('ランカー下書きがありません');
   roster={};for(const [k,r] of Object.entries(f.drafts))if(sanitize(r,k))roster[k]=r;
   // The Factory editor saves browser-local edits under this key.
-  try{const saved=JSON.parse(localStorage.getItem(STORAGE)||'{}');for(const [k,r] of Object.entries(saved))if(sanitize(r,k)&&roster[k])roster[k]=r}catch(_){}
+  skippedDrafts=0;try{const saved=JSON.parse(localStorage.getItem(STORAGE)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const [k,r] of Object.entries(saved)){if(!roster[k])continue;if(sanitize(r,k))roster[k]=r;else skippedDrafts++}else if(saved)skippedDrafts++}catch(_){skippedDrafts++}
   if(ranks().length!==8)throw Error('試作ランカーが8体揃っていません（現在'+ranks().length+'体）');
   $('rankSelect').innerHTML='';for(const n of ranks()){const o=document.createElement('option');o.value=n;o.textContent='RANK '+String(n).padStart(2,'0')+' — '+roster[n].displayName;$('rankSelect').append(o)}
   const n=Number(new URLSearchParams(location.search).get('rank'));loadRank(roster[n]?n:8);
