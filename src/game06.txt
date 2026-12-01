@@ -136,6 +136,9 @@
             return dist <= 85 and (vx*dx+vy*dy) >= 0 and abs((math.atan2(vy,vx)-self.new_aim+math.pi)%(2*math.pi)-math.pi) <= .48
         if self.tech in ('lane','feint'):
             return segment_hit(self.px,self.py,ox,oy,ox+dx*106,oy+dy*106,9 if self.rank in (4,2) else 13)
+        if self.tech == 'jab':
+            # QA-106: rank 3 close-range answer thrust (short lane).
+            return segment_hit(self.px,self.py,ox,oy,ox+dx*48,oy+dy*48,13)
         if self.tech == 'dash':
             return segment_hit(self.px,self.py,ox,oy,self.bx+dx*15,self.by+dy*15,13)
         return False
@@ -245,6 +248,8 @@
         elif self.state=='prep':
             if self.timer<=0:
                 self._unique_strike(.28)
+                # QA-104: the unbreakable counter tell ends when the spear fires.
+                self.rank4_guard_locked=False
         elif self.state=='attack':
             self._unique_damage(19)
             if self.timer<=0:
@@ -253,8 +258,11 @@
         elif self.state=='break':
             # A small strike created the opening; charge before it closes.
             if self.timer<=0:
-                self.state,self.timer='idle',.24
-                self.notice='盾が復帰した。再び小技から'
+                # QA-104 (2026-12-01 approved): after a guard break the boss answers
+                # at once with a lane thrust whose tell cannot be broken, so every
+                # break cycle contains one dodge (no endless break lock).
+                self._unique_begin('lane',.80,'聖盾の反撃！ 崩せない — 横へ避けろ')
+                self.rank4_guard_locked=True
         elif self.timer<=0:
             self.state,self.timer='idle',.24
 
@@ -264,15 +272,26 @@
         self.timer -= DT
         if self.state=='idle':
             distance=self._unique_follow(68,30)
-            if self.timer<=0:
+            if self.timer<=0 and getattr(self,'rank3_answer',False):
+                # QA-106 (2026-12-01 approved): after the player sealed the lance
+                # from inside, the next tell is a short close-range jab that also
+                # works in the dead zone. Retreat/sidestep, then return inside.
+                self.rank3_answer=False
+                self._unique_begin('jab',.70,'懐撃ち！ 至近の突き — 横へ避けろ')
+            elif self.timer<=0:
                 if distance<35:
+                    self.rank3_answer=True
                     self.state,self.timer='recover',1.55
                     self.notice='INNER ZONE! 懐では光槍を撃てない'
                 else:
                     self._unique_begin('lane',.95,'遠距離光槍！ 懐へ入り込め')
         elif self.state=='prep':
-            if math.hypot(self.px-self.bx,self.py-self.by)<28:
+            if self.tech=='jab':
+                if self.timer<=0:
+                    self._unique_strike(.30)
+            elif math.hypot(self.px-self.bx,self.py-self.by)<28:
                 self.state,self.timer='recover',1.55
+                self.rank3_answer=True
                 self.notice='INNER ZONE! 発射を封じた'
             elif self.timer<=0:
                 self._unique_strike(.34)
@@ -585,9 +604,9 @@
         # First half of feint has a distinct dim, dotted warning.
         fake=self.tech=='feint' and self.new_prep_stage==0
         pyxel.dither(.24 if fake else .40 if self.state=='prep' else .70)
-        if self.tech in ('lane','feint','dash'):
-            length=106 if self.tech!='dash' else 100
-            self.draw_capsule(ox,oy,ox+dx*length,oy+dy*length,9 if self.rank in (4,2) else 13,col)
+        if self.tech in ('lane','feint','dash','jab'):
+            length=48 if self.tech=='jab' else 106 if self.tech!='dash' else 100
+            self.draw_capsule(ox,oy,ox+dx*length,oy+dy*length,9 if self.rank in (4,2) and self.tech!='jab' else 13,col)
         elif self.tech in ('ring','orbit'):
             lo,hi=(32,65) if self.tech=='ring' else (28,55)
             for rad in range(lo,hi+1,4):
