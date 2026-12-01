@@ -59,3 +59,5 @@ jobs:
         run: python tests/rank8_tactics_sim.py 5
       - name: Rank 8 clear-grade thresholds (QA-109)
         run: python tests/rank8_grade_contract.py
+      - name: Rank 8 shield counter is dodgeable (KI-06)
+        run: python tests/rank8_counter_dodge_contract.py
