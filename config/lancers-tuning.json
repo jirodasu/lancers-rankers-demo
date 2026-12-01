@@ -243,7 +243,7 @@
         "id": "rank1",
         "displayName": "魔槍のクーフェリン",
         "runtime": "draft",
-        "hp": 760,
+        "hp": 480,
         "behavior": "adaptive",
         "distance": {
           "near": 28,
@@ -301,9 +301,9 @@
       "2": {
         "rank": 2,
         "id": "rank2",
-        "displayName": "神槍のオルディン",
+        "displayName": "予見のオルディン",
         "runtime": "draft",
-        "hp": 570,
+        "hp": 420,
         "behavior": "foresight",
         "distance": {
           "near": 35,
@@ -356,7 +356,7 @@
         "id": "rank3",
         "displayName": "光槍のルーグレイ",
         "runtime": "draft",
-        "hp": 490,
+        "hp": 390,
         "behavior": "range-control",
         "distance": {
           "near": 35,
@@ -409,7 +409,7 @@
         "id": "rank4",
         "displayName": "聖槍のムルガル",
         "runtime": "draft",
-        "hp": 440,
+        "hp": 370,
         "behavior": "pierce",
         "distance": {
           "near": 35,
@@ -453,9 +453,9 @@
       "5": {
         "rank": 5,
         "id": "rank5",
-        "displayName": "三尖のジラン",
+        "displayName": "幻槍のジラン",
         "runtime": "draft",
-        "hp": 390,
+        "hp": 350,
         "behavior": "feint",
         "distance": {
           "near": 35,
@@ -508,7 +508,7 @@
         "id": "rank6",
         "displayName": "疾槍のアキレオン",
         "runtime": "draft",
-        "hp": 340,
+        "hp": 330,
         "behavior": "speed-rush",
         "distance": {
           "near": 35,
@@ -554,7 +554,7 @@
         "id": "rank7",
         "displayName": "炎輪のナタリス",
         "runtime": "draft",
-        "hp": 300,
+        "hp": 310,
         "behavior": "fire-dance",
         "distance": {
           "near": 35,
