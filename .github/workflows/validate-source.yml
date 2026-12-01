@@ -55,3 +55,5 @@ jobs:
         run: python tests/beginner_ux_contract.py
       - name: Validate Rank 7-1 boss AI and animation contracts
         run: python tests/ranks_7_to_1_regression.py
+      - name: Editor drafts match runtime boss names and HP (KI-01)
+        run: python tests/runtime_draft_sync_contract.py
