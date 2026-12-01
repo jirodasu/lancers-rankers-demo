@@ -55,3 +55,11 @@ jobs:
         run: python tests/beginner_ux_contract.py
       - name: Validate Rank 7-1 boss AI and animation contracts
         run: python tests/ranks_7_to_1_regression.py
+      - name: Rank 8 tactics simulation (punish wins, no-dodge facetank loses)
+        run: python tests/rank8_tactics_sim.py 5
+      - name: Rank 8 clear-grade thresholds (QA-109)
+        run: python tests/rank8_grade_contract.py
+      - name: Rank 8 shield counter is dodgeable (KI-06)
+        run: python tests/rank8_counter_dodge_contract.py
+      - name: Ranks 7-1 tactics simulation baseline (QA-102a)
+        run: python tests/ranks_7_to_1_tactics_sim.py 3
