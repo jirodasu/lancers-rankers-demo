@@ -63,3 +63,5 @@ jobs:
         run: python tests/rank8_counter_dodge_contract.py
       - name: Ranks 7-1 tactics simulation baseline (QA-102a)
         run: python tests/ranks_7_to_1_tactics_sim.py 3
+      - name: Rank 4/3 hame fixes (QA-104/106)
+        run: python tests/rank4_3_hame_contract.py

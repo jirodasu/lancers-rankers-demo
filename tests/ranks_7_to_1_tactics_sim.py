@@ -145,8 +145,6 @@ class Bot:
                     self.lead = -1
                     dx, dy = safe_direction(g, 31)
                     return controls(dodge=True, x=dx, y=dy)
-                if g.timer > lock_at - 0.20 or self.lead == -1:
-                    pass
             special = (t == "unique" and ((st == "inner") or (st == "guard"))) or t == "react"
             # 修正案で増えた「崩せない反撃」「懐撃ち」は固有戦法でも回避する
             if getattr(g, "rank4_guard_locked", False) or g.tech == "jab":
