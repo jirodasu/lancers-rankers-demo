@@ -141,6 +141,11 @@
                 self.timer = min(self.timer, .35) if self.state=='prep' else self.timer
             # Rank 4 / rank 1 guard stance: the small thrust is the key.
             # Charging blindly is parried; normal thrust opens a safe charge.
+            # QA-104: during the post-break counter tell the shield cannot be broken.
+            if self.rank == 4 and getattr(self,'rank4_guard_locked',False) and self.state in ('idle','prep'):
+                self.say('GUARD! 反撃の構えは崩せない。横へ避けろ')
+                self.text(self.bx-10, self.by-20, 'GUARD', 12)
+                return
             guarded = (self.rank == 4 and self.state in ('idle','prep')) or (
                 self.rank == 1 and getattr(self,'new_stance','')=='guard'
                 and self.state in ('idle','prep'))
