@@ -231,6 +231,7 @@ class App:
         self.new_attack_total = 0.3
         self.rank8_attack_index = 0
         self.rank8_counter = False
+        self.rank8_counter_attack = False
         self.rank8_aim = 0.
         self.rank8_origin = (self.bx, self.by)
         self.notice = 'まずは赤い予告から外れてみよう' if self.rank == 10 else '旋回を追わず、最初の予告を見ろ'
