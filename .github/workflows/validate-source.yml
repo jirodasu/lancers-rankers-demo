@@ -57,3 +57,5 @@ jobs:
         run: python tests/ranks_7_to_1_regression.py
       - name: Rank 8 tactics simulation (punish wins, no-dodge facetank loses)
         run: python tests/rank8_tactics_sim.py 5
+      - name: Rank 8 clear-grade thresholds (QA-109)
+        run: python tests/rank8_grade_contract.py

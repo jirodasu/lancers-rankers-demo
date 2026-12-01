@@ -1,7 +1,8 @@
 // RANK_TIMER_FIX v4.6a32
 // Freeze the clear time on the exact state update where Hectoran reaches 0 HP.
 // Result presentation can continue for several seconds without changing the recorded time.
-// Clear-rank thresholds: Rank 10 = S<=40 / A<=50 / B<=65; Rank 9 = S<=72 / A<=82 / B<=97.
+// Clear-rank thresholds: Rank 10 = S<=40 / A<=50 / B<=65; Rank 9 = S<=72 / A<=82 / B<=97;
+// Rank 8 = S<=30 / A<=40 / B<=55 (2026-12-01 approved, QA-109; ranks 7-1 still use the Rank 10 values).
 queueMicrotask(()=>{
   const previousReceiveLancerState = window.receiveLancerState;
   if(typeof previousReceiveLancerState !== 'function') return;
@@ -38,6 +39,8 @@ queueMicrotask(()=>{
 
     const clearRank = Number(s.rank) === 9
       ? (seconds <= 72 ? 'S' : seconds <= 82 ? 'A' : seconds <= 97 ? 'B' : 'C')
+      : Number(s.rank) === 8
+      ? (seconds <= 30 ? 'S' : seconds <= 40 ? 'A' : seconds <= 55 ? 'B' : 'C')
       : (seconds <= 40 ? 'S' : seconds <= 50 ? 'A' : seconds <= 65 ? 'B' : 'C');
     const rankLadder = $('clear-ranks');
     if(!rankLadder) return;
