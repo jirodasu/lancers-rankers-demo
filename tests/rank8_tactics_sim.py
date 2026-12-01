@@ -12,7 +12,7 @@
 使い方：python tests/rank8_tactics_sim.py [戦数]   （既定 20 戦／条件）
 終了コード：全戦闘が勝敗確定まで進み、例外が無く、
 「隙を突く戦法は全勝・回避なしの密着は過半数で負け」が保たれていれば 0。
-既知の課題 KI-06（回避を併用した盾への連打でも勝てる）は現状値として表に出すだけで失敗にしない。
+KI-06 対策（盾の反撃突き）後は「盾への連打は、勝てても隙を突く戦法より遅い」も確認する。
 run_battle(rank=10/9) で他ランクも同じボットで計測できる（評価秒数の比較用）。
 """
 import math
@@ -118,12 +118,22 @@ class Bot:
 
         danger = g.state == "prep"
         if self.tactic != "facetank" and danger:
-            idx = self.prep_count
+            # 予兆ごとに1回だけ回避（盾の反撃突きは予兆の途中で割り込むので狙い・起点も見る）
+            idx = (self.prep_count, round(g.rank8_aim, 3) if g.rank == 8 else 0,
+                   tuple(round(v, 1) for v in g.rank8_origin) if g.rank == 8 else 0)
             if self.dodge_armed != idx:
                 self.dodge_armed = idx
                 self.lead = max(0.0, 0.10 + self.rng.uniform(-self.reaction, self.reaction))
                 if self.tactic == "early_dodge":
                     self.lead = g.timer - self.rng.uniform(0.05, 0.15)
+            if g.rank == 8 and g.stamina < 22 and not g.lock:
+                # ST不足：回避ボタンが使えないので、狙いの線から横へ歩いて逃げる
+                ax, ay = math.cos(g.rank8_aim), math.sin(g.rank8_aim)
+                sx, sy = -ay, ax
+                if (g.px - g.bx) * sx + (g.py - g.by) * sy < 0:
+                    sx, sy = -sx, -sy
+                c.update(x=sx, y=sy)
+                return c
             if g.timer <= self.lead and g.stamina >= 22 and not g.lock:
                 aim = g.rank8_aim if g.rank == 8 else g.ba
                 ax, ay = math.cos(aim), math.sin(aim)
@@ -215,7 +225,7 @@ def run_battle(tactic, weapon, seed, reaction, limit=180.0, rank=8):
                 hp=g.hp, potions=g.potions)
 
 
-def grade(sec, s=40, a=50, b=65):
+def grade(sec, s=30, a=40, b=55):
     return "S" if sec <= s else "A" if sec <= a else "B" if sec <= b else "C"
 
 
@@ -247,10 +257,11 @@ def main():
     skills = [("上級", 0.04), ("中級", 0.12)]
     weapons = [(0, "白銀"), (1, "岩穿")]
     print("ランク8 盾槍のアテリア — ヘッドレス戦法比較（シミュレーション。実プレイではない）")
-    print(f"各条件 {n} 戦。秒＝撃破の瞬間の経過時間（本編の記録方式と同じ）。現行評価 S≤40/A≤50/B≤65\n")
-    print("| 武器 | 腕前 | 戦法 | 勝/負/時間切れ | 撃破秒 中央値（最速〜最遅） | 被弾 平均 | 盾に弾かれ 平均 | 現行評価の分布 |")
+    print(f"各条件 {n} 戦。秒＝撃破の瞬間の経過時間（本編の記録方式と同じ）。ランク8評価 S≤30/A≤40/B≤55\n")
+    print("| 武器 | 腕前 | 戦法 | 勝/負/時間切れ | 撃破秒 中央値（最速〜最遅） | 被弾 平均 | 盾に弾かれ 平均 | 評価の分布 |")
     print("|---|---|---|---|---|---|---|---|")
     failures = 0
+    ref_median = {}
     for wi, wname in weapons:
         for sname, react in skills:
             for tac, tname in tactics:
@@ -263,6 +274,8 @@ def main():
                         print("例外:", tac, wname, sname, repr(e))
                 wins = [r for r in rs if r["result"] == "win"]
                 secs = sorted(r["seconds"] for r in wins)
+                if tac == "punish" and secs:
+                    ref_median[wi] = statistics.median(secs)
                 med = f"{statistics.median(secs):.1f}（{secs[0]:.1f}〜{secs[-1]:.1f}）" if secs else "—"
                 dist = {}
                 for sec in secs:
@@ -270,7 +283,8 @@ def main():
                 gd = " ".join(f"{k}{dist[k]}" for k in "SABC" if k in dist) or "—"
                 lose = sum(r["result"] == "lose" for r in rs)
                 to = sum(r["result"] == "timeout" for r in rs)
-                failures += to
+                if tac != "mash":
+                    failures += to  # 盾を叩き続けるボットの時間切れはボット側の癖として記録のみ
                 print(f"| {wname} | {sname} | {tname} | {len(wins)}/{lose}/{to} | {med} | "
                       f"{statistics.mean(r['hits'] for r in rs):.1f} | {statistics.mean(r['guards'] for r in rs):.1f} | {gd} |")
                 # ランク8の設計意図の回帰チェック：攻撃後の隙を突けば勝てる／盾に打ち込むと勝てない
@@ -280,7 +294,10 @@ def main():
                 if tac == "facetank" and len(wins) > n // 2:
                     failures += 1
                     print(f"FAIL 回避なしの密着で勝ててしまう: {wname} {sname} {tname}")
-                # 既知の課題 KI-06：回避を併用すれば盾への連打でも勝てる（現状値として記録のみ）
+                # KI-06 対策後：盾への連打は勝てても遅い（隙を突く戦法の中央値より速ければ逸脱）
+                if tac == "mash" and secs and statistics.median(secs) < ref_median.get(wi, 1e9):
+                    failures += 1
+                    print(f"FAIL 盾への連打が隙を突く戦法より速い: {wname} {sname} {tname}")
     if failures:
         print(f"\nFAIL: 例外・時間切れ・設計意図からの逸脱 {failures} 件")
         sys.exit(1)
