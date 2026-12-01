@@ -30,6 +30,7 @@ CX, CY, R = NS["CX"], NS["CY"], NS["R"]
 
 TACTICS = [
     ("unique", "固有"),
+    ("react", "見て反応（ランク2：LOCK表示の0.20秒後に回避）"),
     ("generic", "汎用"),
     ("facetank", "密着"),
     ("early", "早回避"),
@@ -137,9 +138,18 @@ class Bot:
                         self.lead = max(0.0, self.prep_start - 0.12)
                 else:
                     self.lead = max(0.02, 0.10 + self.rng.uniform(-self.reaction, self.reaction))
-            special = (t == "unique" and ((st == "inner") or (st == "guard")))
+            if t == "react":
+                # 人に近い反応：LOCK が表示されてから 0.20 秒後に回避（ランク2専用の比較）
+                lock_at = getattr(g, "_lock_at", 0.17) if g.rank == 2 else 0.30
+                if g.timer <= lock_at - 0.20 and self.lead != -1 and not g.lock and g.stamina >= 22:
+                    self.lead = -1
+                    dx, dy = safe_direction(g, 31)
+                    return controls(dodge=True, x=dx, y=dy)
+                if g.timer > lock_at - 0.20 or self.lead == -1:
+                    pass
+            special = (t == "unique" and ((st == "inner") or (st == "guard"))) or t == "react"
             # 修正案で増えた「崩せない反撃」「懐撃ち」は固有戦法でも回避する
-            if getattr(g, "_r4_guard_locked", False) or getattr(g, "_r3_short", False):
+            if getattr(g, "rank4_guard_locked", False) or g.tech == "jab":
                 special = False
             if not special and g.timer <= self.lead:
                 if g.stamina < 22:
@@ -168,7 +178,7 @@ class Bot:
             return controls()
 
         if t == "unique":
-            if st == "guard" and g.state in ("idle", "prep") and not getattr(g, "_r4_guard_locked", False):
+            if st == "guard" and g.state in ("idle", "prep") and not getattr(g, "rank4_guard_locked", False):
                 # 盾の構え中：通常突きで崩す（ランク4／ランク1守護）
                 if dist > 22:
                     return controls(x=ux, y=uy)
@@ -276,6 +286,9 @@ def table(n, patches=None, ranks=(7, 6, 5, 4, 3, 2, 1)):
             out[(rank, tac)] = s
             print(f"| {rank} | {name} | {s['wins']}/{s['lose']}/{s['timeout']} | {s['median']} | {s['hits']:.1f} | "
                   f"{s['attacks']:.1f} | {s['wall']:.1f}/{s['open']:.1f}/{s['inner']:.1f}/{s['fake']:.1f} |")
+            if rank in (4, 3) and tac in ("unique", "facetank") and s["attacks"] == 0 and not patches:
+                failures += 1
+                print(f"FAIL ランク{rank}でボスが一度も攻撃しない（QA-104/106 のハメの再発）")
             if tac == "unique" and s["wins"] <= n // 2:
                 failures += 1
                 print(f"FAIL ランク{rank}の固有戦法が過半数で勝てない")
@@ -405,20 +418,56 @@ def combine(*fns):
     return patch
 
 
-PROPOSALS = {4: proposal_rank4, 3: proposal_rank3, 2: proposal_rank2, 6: proposal_rank6}
+# QA-104（ランク4）・QA-106（ランク3）は 2026-12-01 に本編へ採用済み（proposal_rank4/3 は記録として残す）
+def proposal_rank2_visible(g, lock_at=0.30, radius=18):
+    """QA-107 案2：LOCK を攻撃の 0.30 秒前に表示（人が見てから反応できる長さ）。
+    歩きで外れないよう槍の判定半径を 9→18px に広げる（歩き 56px/s×0.30≒17px ＜ 18、回避 31px ＞ 18）。"""
+    boss = type(g).rank2_oracle_lock
+    hit = type(g).new_boss_hit
+    g._lock_at = lock_at
+
+    def patched(self):
+        if self.state == "prep" and lock_at >= self.timer - DT > .17:
+            self.timer -= DT
+            if self.new_prep_stage == 0:
+                self.new_prep_stage = 1
+                self.notice = "LOCK! 今なら回避できる"
+            return
+        if self.state == "prep" and self.timer - DT <= .17 and self.new_prep_stage == 1:
+            self.timer -= DT
+            if self.timer <= 0:
+                self._unique_strike(.28)
+            return
+        boss(self)
+
+    def patched_hit(self):
+        if self.tech == "lane":
+            dx, dy = math.cos(self.new_aim), math.sin(self.new_aim)
+            ox, oy = self.new_origin
+            return NS["segment_hit"](self.px, self.py, ox, oy, ox + dx * 106, oy + dy * 106, radius)
+        return hit(self)
+    _bind(g, "rank2_oracle_lock", patched)
+    _bind(g, "new_boss_hit", patched_hit)
+
+
+PROPOSALS = {2: proposal_rank2, 6: proposal_rank6}
+PROPOSALS_R2 = {2: proposal_rank2_visible}
 
 
 def main():
     n = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 10
     print(f"ランク7〜1 戦法比較（シミュレーション、白銀、各{n}戦）\n")
     _, failures = table(n)
+    if "--rank2" in sys.argv:
+        print(f"\nランク2 案2（LOCK表示を攻撃の0.30秒前に、判定半径9→18px）（各{n}戦）\n")
+        table(n, PROPOSALS_R2, ranks=(2,))
     if "--armor" in sys.argv:
         print(f"\n共通案（隙以外はダメージ半分）＋各ランクの修正案（各{n}戦）\n")
         patches = {r: combine(proposal_armor, *( [PROPOSALS[r]] if r in PROPOSALS and r != 6 else [])) for r in (7, 6, 5, 4, 3, 2, 1)}
         table(n, patches)
     if "--proposals" in sys.argv:
-        print(f"\n修正案をシミュレーター上だけで当てた場合（ランク6・4・3・2、各{n}戦）\n")
-        table(n, PROPOSALS, ranks=(6, 4, 3, 2))
+        print(f"\n修正案をシミュレーター上だけで当てた場合（ランク6・2、各{n}戦）\n")
+        table(n, PROPOSALS, ranks=(6, 2))
     if failures:
         print(f"\nFAIL {failures} 件")
         sys.exit(1)
